@@ -1,0 +1,71 @@
+stages:
+  - test
+  - release
+
+include:
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/verify@$CI_COMMIT_SHA
+    inputs:
+      job_name: component-smoke-test
+      stage: test
+      bin_path: ./bin/llms-txt-verify.mjs
+      dist_dir: ./smoke-dist
+      require_blockquote: true
+      require_full: true
+      require_json: true
+      require_robots_ref: true
+      strict_duplicates: true
+      max_tokens: '5000'
+      max_full_tokens: '5000'
+
+unit-tests:
+  stage: test
+  image: node:22-alpine
+  script:
+    - npm test
+
+component-smoke-test:
+  before_script:
+    - |
+      mkdir -p smoke-dist/about
+      cat <<'EOF' > smoke-dist/index.html
+      <!doctype html>
+      <html><head><link rel="canonical" href="https://example.com/"></head><body>Home</body></html>
+      EOF
+      cat <<'EOF' > smoke-dist/about/index.html
+      <!doctype html>
+      <html><body>About</body></html>
+      EOF
+      cat <<'EOF' > smoke-dist/llms.txt
+      # Example Site
+
+      > Concise summary of the Example Site documentation.
+
+      ## Core Pages
+
+      - [Home](https://example.com/): Site homepage
+      - [About](/about/): About page
+      - [Full Context](https://example.com/llms-full.txt): Complete Markdown archive
+      EOF
+      cat <<'EOF' > smoke-dist/llms-full.txt
+      # Example Site Full Context
+
+      Full documentation content for LLM ingestion.
+      EOF
+      cat <<'EOF' > smoke-dist/llms.json
+      {"title":"Example Site","pages":["/","/about/"]}
+      EOF
+      cat <<'EOF' > smoke-dist/robots.txt
+      User-agent: *
+      Allow: /llms.txt
+      EOF
+
+create-release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^[0-9]+\.[0-9]+\.[0-9]+$/
+  script:
+    - echo "Publishing GitLab CI/CD Component release $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    description: "Release $CI_COMMIT_TAG of llms-txt-verify GitLab CI/CD Component"

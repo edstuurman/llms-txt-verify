@@ -1,0 +1,163 @@
+name: 'llms-txt-verify'
+description: 'Zero-dependency validator for llms.txt, llms-full.txt, and llms.json adhering to the llmstxt.org specification.'
+author: 'Edouard Stuurman'
+
+branding:
+  icon: 'file-text'
+  color: 'purple'
+
+inputs:
+  dist-dir:
+    description: 'Path to the built static site directory containing llms.txt.'
+    required: false
+    default: './dist'
+  file:
+    description: 'Explicit path to a local llms.txt file (overrides dist-dir).'
+    required: false
+    default: ''
+  url:
+    description: 'Remote llms.txt URL to fetch and verify.'
+    required: false
+    default: ''
+  base-url:
+    description: 'Canonical site origin used for resolving and matching local URLs.'
+    required: false
+    default: ''
+  require-blockquote:
+    description: 'Require a > blockquote summary after the H1 title.'
+    required: false
+    default: 'false'
+  require-full:
+    description: 'Require a non-empty companion llms-full.txt file.'
+    required: false
+    default: 'false'
+  require-json:
+    description: 'Require a valid JSON object in companion llms.json.'
+    required: false
+    default: 'false'
+  require-robots-ref:
+    description: 'Require robots.txt to reference /llms.txt.'
+    required: false
+    default: 'false'
+  check-local:
+    description: 'Verify local/same-origin links exist in dist-dir.'
+    required: false
+    default: 'true'
+  check-remote:
+    description: 'Verify HTTP(S) links over network (HEAD with GET fallback).'
+    required: false
+    default: 'false'
+  strict-duplicates:
+    description: 'Treat duplicate link URLs as errors instead of warnings.'
+    required: false
+    default: 'false'
+  max-tokens:
+    description: 'Fail if llms.txt estimated tokens exceed this budget.'
+    required: false
+    default: ''
+  max-full-tokens:
+    description: 'Fail if llms-full.txt estimated tokens exceed this budget.'
+    required: false
+    default: ''
+  timeout-ms:
+    description: 'HTTP request timeout in milliseconds.'
+    required: false
+    default: '10000'
+  concurrency:
+    description: 'Maximum parallel HTTP link checks.'
+    required: false
+    default: '8'
+  json:
+    description: 'Print machine-readable JSON output.'
+    required: false
+    default: 'false'
+  quiet:
+    description: 'Suppress output on pass; print only errors on fail.'
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Verify llms.txt
+      shell: bash
+      env:
+        INPUT_DIST_DIR: ${{ inputs.dist-dir }}
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+        INPUT_REQUIRE_BLOCKQUOTE: ${{ inputs.require-blockquote }}
+        INPUT_REQUIRE_FULL: ${{ inputs.require-full }}
+        INPUT_REQUIRE_JSON: ${{ inputs.require-json }}
+        INPUT_REQUIRE_ROBOTS_REF: ${{ inputs.require-robots-ref }}
+        INPUT_CHECK_LOCAL: ${{ inputs.check-local }}
+        INPUT_CHECK_REMOTE: ${{ inputs.check-remote }}
+        INPUT_STRICT_DUPLICATES: ${{ inputs.strict-duplicates }}
+        INPUT_MAX_TOKENS: ${{ inputs.max-tokens }}
+        INPUT_MAX_FULL_TOKENS: ${{ inputs.max-full-tokens }}
+        INPUT_TIMEOUT_MS: ${{ inputs.timeout-ms }}
+        INPUT_CONCURRENCY: ${{ inputs.concurrency }}
+        INPUT_JSON: ${{ inputs.json }}
+        INPUT_QUIET: ${{ inputs.quiet }}
+      run: |
+        is_true() {
+          case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
+            true|1|yes) return 0 ;;
+            *) return 1 ;;
+          esac
+        }
+
+        set --
+        if [ -n "${INPUT_FILE:-}" ]; then
+          set -- "$@" --file "$INPUT_FILE"
+        elif [ -n "${INPUT_URL:-}" ]; then
+          set -- "$@" --url "$INPUT_URL"
+        elif [ -n "${INPUT_DIST_DIR:-}" ]; then
+          set -- "$@" --dist "$INPUT_DIST_DIR"
+        fi
+
+        if [ -n "${INPUT_BASE_URL:-}" ]; then
+          set -- "$@" --base-url "$INPUT_BASE_URL"
+        fi
+
+        if is_true "${INPUT_REQUIRE_BLOCKQUOTE:-false}"; then
+          set -- "$@" --require-blockquote
+        fi
+        if is_true "${INPUT_REQUIRE_FULL:-false}"; then
+          set -- "$@" --require-full
+        fi
+        if is_true "${INPUT_REQUIRE_JSON:-false}"; then
+          set -- "$@" --require-json
+        fi
+        if is_true "${INPUT_REQUIRE_ROBOTS_REF:-false}"; then
+          set -- "$@" --require-robots-ref
+        fi
+        if ! is_true "${INPUT_CHECK_LOCAL:-true}"; then
+          set -- "$@" --no-check-local
+        fi
+        if is_true "${INPUT_CHECK_REMOTE:-false}"; then
+          set -- "$@" --check-remote
+        fi
+        if is_true "${INPUT_STRICT_DUPLICATES:-false}"; then
+          set -- "$@" --strict-duplicates
+        fi
+        if [ -n "${INPUT_MAX_TOKENS:-}" ]; then
+          set -- "$@" --max-tokens "$INPUT_MAX_TOKENS"
+        fi
+        if [ -n "${INPUT_MAX_FULL_TOKENS:-}" ]; then
+          set -- "$@" --max-full-tokens "$INPUT_MAX_FULL_TOKENS"
+        fi
+        if [ -n "${INPUT_TIMEOUT_MS:-}" ]; then
+          set -- "$@" --timeout-ms "$INPUT_TIMEOUT_MS"
+        fi
+        if [ -n "${INPUT_CONCURRENCY:-}" ]; then
+          set -- "$@" --concurrency "$INPUT_CONCURRENCY"
+        fi
+        if is_true "${INPUT_JSON:-false}"; then
+          set -- "$@" --json
+        fi
+        if is_true "${INPUT_QUIET:-false}"; then
+          set -- "$@" --quiet
+        fi
+
+        exec node "${{ github.action_path }}/bin/llms-txt-verify.mjs" "$@"

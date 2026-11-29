@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run unit & CLI tests
+        run: npm test
+
+      - name: Verify CLI help and version flags
+        run: |
+          node bin/llms-txt-verify.mjs --version
+          node bin/llms-txt-verify.mjs --help
+
+  composite-action-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare fixture dist directory
+        run: |
+          mkdir -p smoke-dist/about
+          cat <<'EOF' > smoke-dist/index.html
+          <!doctype html>
+          <html><head><link rel="canonical" href="https://example.com/"></head><body>Home</body></html>
+          EOF
+          cat <<'EOF' > smoke-dist/about/index.html
+          <!doctype html>
+          <html><body>About</body></html>
+          EOF
+          cat <<'EOF' > smoke-dist/llms.txt
+          # Example Site
+
+          > Concise summary of the Example Site documentation.
+
+          ## Core Pages
+
+          - [Home](https://example.com/): Site homepage
+          - [About](/about/): About page
+          - [Full Context](https://example.com/llms-full.txt): Complete Markdown archive
+          EOF
+          cat <<'EOF' > smoke-dist/llms-full.txt
+          # Example Site Full Context
+
+          Full documentation content for LLM ingestion.
+          EOF
+          cat <<'EOF' > smoke-dist/llms.json
+          {"title":"Example Site","pages":["/","/about/"]}
+          EOF
+          cat <<'EOF' > smoke-dist/robots.txt
+          User-agent: *
+          Allow: /llms.txt
+          EOF
+
+      - name: Run composite action smoke test
+        uses: ./
+        with:
+          dist-dir: ./smoke-dist
+          require-blockquote: 'true'
+          require-full: 'true'
+          require-json: 'true'
+          require-robots-ref: 'true'
+          strict-duplicates: 'true'
+          max-tokens: '5000'
+          max-full-tokens: '5000'

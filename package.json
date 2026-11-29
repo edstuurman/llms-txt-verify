@@ -1,0 +1,53 @@
+{
+  "name": "llms-txt-verify",
+  "version": "1.0.0",
+  "description": "Zero-dependency CLI, GitHub Composite Action, and GitLab CI/CD Component to validate llms.txt, llms-full.txt, and llms.json against the llmstxt.org specification.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Ed Stuurman",
+    "url": "https://www.stuurman.com"
+  },
+  "homepage": "https://github.com/edstuurman/llms-txt-verify#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/edstuurman/llms-txt-verify.git"
+  },
+  "bugs": {
+    "url": "https://github.com/edstuurman/llms-txt-verify/issues"
+  },
+  "keywords": [
+    "llms-txt",
+    "llmstxt",
+    "ai",
+    "seo",
+    "validator",
+    "linter",
+    "static-site",
+    "astro",
+    "ci-cd",
+    "cli",
+    "zero-dependency"
+  ],
+  "bin": {
+    "llms-txt-verify": "bin/llms-txt-verify.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
